@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Shinobi CCTV Dashboard | Professional UI & Alert</title>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --primary-color:#007bff;
+  --accent-color:#28a745;
+  --bg-light:#f8f9fa;
+  --bg-dark:#343a40;
+  --card-bg:#ffffff;
+  --shadow-sm: 0 0.125rem 0.25rem rgba(0,0,0,0.075);
+  --shadow-md: 0 0.5rem 1rem rgba(0,0,0,0.15);
+}
+body{font-family:'Kanit',sans-serif;background:var(--bg-light);margin:0;color:#343a40;}
+h1{ text-align:center;padding:20px 0;margin:0;background:var(--bg-dark);color:white;font-weight:600;box-shadow:var(--shadow-md); }
+#dashboardDiv{ padding:20px; max-width:1400px; margin:20px auto; }
+form{ margin-bottom:15px;background:var(--card-bg); padding:15px;border-radius:8px; box-shadow:var(--shadow-sm); display:flex; gap:10px; align-items:center; flex-wrap:wrap;}
+input,select,button{ padding:8px 12px;border-radius:5px;border:1px solid #ced4da;transition:all .2s; font-family:'Kanit',sans-serif; font-size:14px;}
+input:focus,select:focus{ border-color:var(--primary-color); box-shadow:0 0 0 .2rem rgba(0,123,255,.12); outline:none;}
+button{ background-color:var(--primary-color); color:white; cursor:pointer; border:none;}
+button:hover{ background-color:#0056b3; }
+.control-separator{ border-top:1px solid #e9ecef; margin:20px 0;}
+.dashboard-container{ display:flex; flex-direction:column; gap:30px; }
+.category-section{ width:100%; margin-bottom:20px; }
+.category-header{ display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid var(--primary-color); margin-bottom:15px; padding-bottom:5px; }
+.category-header h2{ margin:0; color:var(--primary-color); font-weight:600; }
+.category-header button{ background-color:#dc3545; color:white; padding:6px 10px; border-radius:6px; border:none; cursor:pointer;}
+.dashboard-content{ display:flex; flex-wrap:wrap; gap:20px; }
+.camera-card{ background:var(--card-bg); border-radius:12px; padding:15px; box-shadow:var(--shadow-md); position:relative; cursor:grab; transition:all .2s; min-height:200px; }
+.camera-card.dragging{ opacity:.75; transform:scale(.98); box-shadow:0 0 1rem rgba(0,123,255,.4); }
+.camera-card h3{ margin-top:0; padding-right:40px; margin-bottom:10px; color:var(--bg-dark); font-weight:400; }
+.video-container video{ width:100%; border-radius:8px; background:black; min-height:150px;}
+.control-buttons{ display:flex; justify-content:space-between; margin-top:10px; gap:5px;}
+.control-buttons button{ padding:8px 10px; background-color:var(--primary-color); flex-grow:1; margin:0; color:white; border:none; border-radius:6px; }
+.control-buttons button:nth-child(2){ background-color:var(--accent-color); }
+.camera-card > button.delete-btn{ background:#dc3545; padding:5px 8px; position:absolute; top:10px; right:10px; z-index:20; border-radius:5px; color:white; border:none; cursor:pointer; }
+.status{ position:absolute; bottom:15px; left:15px; padding:4px 8px; border-radius:4px; color:white; font-weight:600; font-size:.85em; background-color:gray; }
+.status[data-status="online"]{ background-color:var(--accent-color); }
+.status[data-status="offline"]{ background-color:#dc3545; }
+#downCamerasDisplay{ margin:15px 0; padding:15px; border-radius:8px; background-color:#ffe0e0; border:1px solid #dc3545; color:#dc3545; font-weight:600; display:none; }
+.down-list{ list-style-type:none; padding-left:0; margin-top:5px; font-weight:400; }
+.down-list li{ margin-bottom:3px; padding:2px 0; }
+#userAdminDiv h4{ color:var(--bg-dark); border-bottom:2px solid #e9ecef; padding-bottom:5px; margin-top:0; }
+.online-user{ background:#e9ecef; padding:5px 10px; border-radius:4px; margin-bottom:5px; display:flex; gap:6px; align-items:center; justify-content:space-between; }
+.small-muted{ font-size:12px; color:#6c757d; margin-left:8px; }
+.footer{ text-align:center; margin-top:20px; color:#6c757d; font-size:13px; }
+@media(max-width:700px){ .control-buttons{ flex-direction:column; } .camera-card.size-L{ width:100%; } }
+.camera-card.size-S{ width:300px; }
+.camera-card.size-M{ width:450px; }
+.camera-card.size-L{ width:90vw; max-width:1200px; }
+</style>
+</head>
+<body>
+<h1>🌐 Shinobi CCTV Dashboard</h1>
+
+<div id="loginDiv" style="padding:50px; text-align:center;">
+  <form onsubmit="login(event)" style="max-width:400px; margin:0 auto; display:block;">
+    <h2>เข้าสู่ระบบ</h2>
+    <input type="text" id="username" placeholder="Username" required>
+    <input type="password" id="password" placeholder="Password" required>
+    <button type="submit">Login</button>
+    <div class="small-muted" style="margin-top:8px;">Default accounts: admin/admin123, editor/editor123, viewer/viewer123</div>
+  </form>
+</div>
+
+<div id="dashboardDiv" style="display:none;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+    <div>
+      <button onclick="logout()" style="background-color:#6c757d;">Logout</button>
+      <button onclick="manualSync()" title="บังคับซิงค์ข้อมูล (ถ้าใช้ Shared mode)" style="background-color:#17a2b8; margin-left:8px;">Sync Now</button>
+    </div>
+    <div>
+      <label style="font-size:13px; margin-right:6px;">Shared mode:</label>
+      <select id="sharedModeSelect" onchange="toggleSharedModeSelect()">
+        <option value="local">Local only</option>
+        <option value="shared">Shared (use REST endpoint)</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="userAdminDiv"></div>
+  <div class="control-separator"></div>
+
+  <div id="downCamerasDisplay">
+    <p>🚨 <strong>กล้อง Down:</strong></p>
+    <ul id="downCamerasList" class="down-list"></ul>
+  </div>
+
+  <form id="addCategoryForm" style="display:none; background:none; box-shadow:none; padding:0;">
+    <input type="text" id="newCategory" placeholder="ชื่อหมวดหมู่ใหม่">
+    <button type="button" onclick="addCategory()" style="background-color:#ffc107; color:#343a40;">+ Add Category</button>
+  </form>
+
+  <form id="addCameraForm" style="display:none; background:none; box-shadow:none; padding:0;">
+    <input type="text" id="camName" placeholder="ชื่อกล้อง">
+    <input type="text" id="camURL" placeholder="HLS URL (.m3u8) หรือ .mjpeg หรือ ลิงก์ snapshot (s.jpg)">
+    <select id="camCategory"></select>
+    <button type="button" onclick="addCamera()">+ Add Camera</button>
+  </form>
+
+  <div class="control-separator"></div>
+  <div id="dashboardContainer" class="dashboard-container"></div>
+  <div class="footer">Built with ♥ — Shinobi CCTV Dashboard</div>
+</div>
+
+<!-- HLS.js (for .m3u8 playback in browsers without native support) -->
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+<script>
+/* -----------------------------
+   CONFIGURATION
+   -----------------------------
+   SHARED_DATA_URL:
+   - หากต้องการแชร์ข้อมูลระหว่างเครื่อง ให้ตั้งค่าตาม API endpoint ของคุณ
+   - Endpoint ต้องรองรับ:
+     GET  => คืน JSON { cameras: [...], categories: [...], statusHistory: {...} } 
+     POST => รับ JSON body { cameras: [...], categories: [...], statusHistory: {...} }
+   - ต้องเปิด CORS ให้เรียกจากเบราว์เซอร์ได้
+   - หากไม่ต้องการใช้ ให้เว้นเป็น null (default)
+*/
+const SHARED_DATA_URL = null; // <-- ใส่ URL ตัวอย่าง: "https://example.com/shinobi-sync" (ต้องรองรับ GET/POST & CORS)
+const POLL_INTERVAL_MS = 15000; // polling interval when shared mode on
+const TELEGRAM_BOT_TOKEN = 'YOUR_TELEGRAM_BOT_TOKEN'; // ใส่หรือเว้นว่าง
+const TELEGRAM_CHAT_ID = 'YOUR_CHAT_ID'; // ใส่หรือเว้นว่าง
+
+/* -----------------------------
+   STATE
+   ----------------------------- */
+let currentUser = null;
+let onlineUsers = JSON.parse(localStorage.getItem('onlineUsers') || '[]');
+let cameras = [];
+let categories = [];
+let isRefreshing = false;
+const SIZES = ['S','M','L'];
+const SIZE_TEXT = { 'S': 'เปลี่ยนเป็นกลาง', 'M': 'เปลี่ยนเป็นใหญ่', 'L': 'เปลี่ยนเป็นเล็ก' };
+
+loadUsers(); loadData(); initializeDashboard();
+let sharedPollingTimer = null;
+
+/* -----------------------------
+   Utilities & Storage (Local + Shared)
+   ----------------------------- */
+function loadUsers(){
+  if(!localStorage.getItem('dashboardUsers')){
+    const defaultUsers = [
+      {username:'admin', password:'admin123', role:'admin', blocked:false},
+      {username:'editor', password:'editor123', role:'editor', blocked:false},
+      {username:'viewer', password:'viewer123', role:'viewer', blocked:false}
+    ];
+    localStorage.setItem('dashboardUsers', JSON.stringify(defaultUsers));
+  }
+}
+
+async function loadData(){
+  // หากใช้ Shared mode และ SHARED_DATA_URL ถูกตั้งค่า ให้พยายามดึงจาก server ก่อน
+  cameras = JSON.parse(localStorage.getItem('shinobiCameras') || '[]');
+  categories = JSON.parse(localStorage.getItem('shinobiCategories') || '[]');
+  // โหลดสถานะประวัติจาก localStorage (หรือจาก shared ถ้าเปิด)
+  // (การดึงแบบ shared จะเรียกจาก manualSync / polling)
+  renderCategoryOptions();
+}
+
+async function saveData(){
+  localStorage.setItem('shinobiCameras', JSON.stringify(cameras));
+  localStorage.setItem('shinobiCategories', JSON.stringify(categories));
+  // ถ้ามี Shared mode เปิดและมี URL ให้พยายาม POST ข้อมูลไป
+  if(getSelectedMode() === 'shared' && SHARED_DATA_URL){
+    try{
+      await fetch(SHARED_DATA_URL, {
+        method:'POST',
+        headers:{ 'Content-Type':'application/json' },
+        body: JSON.stringify({
+          cameras, categories,
+          cameraStatusHistory: JSON.parse(localStorage.getItem('cameraStatusHistory') || '{}')
+        })
+      });
+      console.log('Saved to shared endpoint');
+    }catch(e){
+      console.warn('Failed to save to shared endpoint:', e);
+    }
+  }
+}
+
+/* -----------------------------
+   Shared sync helpers
+   ----------------------------- */
+function getSelectedMode(){
+  return document.getElementById('sharedModeSelect')?.value || 'local';
+}
+
+function toggleSharedModeSelect(){
+  const mode = getSelectedMode();
+  // หากเปิด shared mode เริ่ม polling (ถ้ามี URL)
+  if(mode === 'shared' && SHARED_DATA_URL){
+    startSharedPolling();
+  } else {
+    stopSharedPolling();
+  }
+}
+
+// ดาวน์โหลดข้อมูลจาก shared endpoint (หากเซิร์ฟเวอร์รองรับ)
+async function fetchSharedData(){
+  if(!SHARED_DATA_URL) return;
+  try{
+    const res = await fetch(SHARED_DATA_URL, {cache:'no-store'});
+    if(!res.ok) throw new Error('Network response not ok');
+    const json = await res.json();
+    // basic merge: server wins for cameras/categories
+    if(Array.isArray(json.cameras)) cameras = json.cameras;
+    if(Array.isArray(json.categories)) categories = json.categories;
+    if(json.cameraStatusHistory) localStorage.setItem('cameraStatusHistory', JSON.stringify(json.cameraStatusHistory));
+    localStorage.setItem('shinobiCameras', JSON.stringify(cameras));
+    localStorage.setItem('shinobiCategories', JSON.stringify(categories));
+    initializeDashboard();
+    console.log('Fetched shared data');
+  }catch(e){
+    console.warn('Failed to fetch shared data:', e);
+  }
+}
+
+function startSharedPolling(){
+  if(!SHARED_DATA_URL) { console.warn('SHARED_DATA_URL not set'); return; }
+  if(sharedPollingTimer) clearInterval(sharedPollingTimer);
+  // initial fetch
+  fetchSharedData();
+  sharedPollingTimer = setInterval(fetchSharedData, POLL_INTERVAL_MS);
+}
+
+function stopSharedPolling(){
+  if(sharedPollingTimer){ clearInterval(sharedPollingTimer); sharedPollingTimer = null; }
+}
+
+// manual sync button
+function manualSync(){
+  if(getSelectedMode() === 'shared') {
+    if(!SHARED_DATA_URL){ alert('Shared URL not configured. Set SHARED_DATA_URL in the script.'); return; }
+    fetchSharedData();
+    saveData();
+    alert('Synced (attempted). ตรวจสอบ console สำหรับผลลัพธ์');
+  } else {
+    alert('อยู่ในโหมด Local only (ไม่มีการซิงค์กับ server)');
+  }
+}
+
+/* -----------------------------
+   Telegram Notification (optional)
+   ----------------------------- */
+async function sendTelegramNotification(message){
+  if(!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID){
+    console.warn('Telegram keys not set. Skipping');
+    return;
+  }
+  const url = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+  try{
+    await fetch(url,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: message, parse_mode: 'HTML' })
+    });
+  }catch(e){
+    console.warn('Telegram send failed', e);
+  }
+}
+
+/* -----------------------------
+   Camera status checking (using Image onload/onerror for cross-origin friendliness)
+   - cam.url can be HLS (.m3u8) or snapshot (.jpg). We try to derive snapshot URL
+   ----------------------------- */
+function probeImage(url){
+  return new Promise((resolve) => {
+    const img = new Image();
+    // Avoid caching
+    const sep = url.includes('?') ? '&' : '?';
+    img.src = url + sep + '_ts=' + Date.now();
+
+    let done = false;
+    img.onload = () => { if(!done){ done=true; resolve(true); } };
+    img.onerror = () => { if(!done){ done=true; resolve(false); } };
+
+    // timeout fallback
+    setTimeout(() => { if(!done){ done=true; resolve(false); } }, 5000);
+  });
+}
+
+async function deriveSnapshotUrl(camUrl){
+  // If camUrl already points to an image (jpg/png), return directly
+  if(camUrl.match(/\.(jpg|jpeg|png|bmp|gif)(\?.*)?$/i)) return camUrl;
+  // If it's m3u8, try to replace segment /s.m3u8 -> /s.jpg and try root.jpg
+  // Common heuristics:
+  let tryUrls = [];
+  if(camUrl.endsWith('.m3u8')) {
+    tryUrls.push(camUrl.replace(/\/?[^\/]*\.m3u8$/, '/s.jpg'));
+    tryUrls.push(camUrl.replace(/\.m3u8$/, '.jpg'));
+    tryUrls.push(camUrl.replace(/\.m3u8$/, '/snapshot.jpg'));
+  }
+  // generic attempts
+  tryUrls.push(camUrl + '/s.jpg');
+  tryUrls.push(camUrl + '.jpg');
+
+  for(const u of tryUrls){
+    if(!u) continue;
+    const ok = await probeImage(u);
+    if(ok) return u;
+  }
+  return null;
+}
+
+/**
+ * checkCameraStatus(cam)
+ * returns 'online' or 'offline'
+ */
+async function checkCameraStatus(cam){
+  const camKey = `${cam.category}:${cam.name}`;
+  let statusHistory = JSON.parse(localStorage.getItem('cameraStatusHistory') || '{}');
+  const oldStatus = statusHistory[camKey] || null;
+  let newStatus = 'offline';
+
+  // Try to detect snapshot
+  try{
+    const snapshot = await deriveSnapshotUrl(cam.url);
+    if(snapshot){
+      const ok = await probeImage(snapshot);
+      newStatus = ok ? 'online' : 'offline';
+    } else {
+      // As fallback, if url is direct MJPEG or HTTP stream that can't be probed, assume online if url present
+      newStatus = 'offline';
+    }
+  }catch(e){
+    newStatus = 'offline';
+  }
+
+  // Alert logic
+  if(newStatus === 'offline' && oldStatus === 'online'){
+    const message = `🚨 กล้อง Down! ชื่อ: ${cam.name} หมวด: ${cam.category}`;
+    alert(message);
+    sendTelegramNotification(message);
+    console.log(message);
+  } else if(newStatus === 'online' && oldStatus === 'offline'){
+    const message = `🟢 กล้อง Online กลับมาแล้ว: ${cam.name} หมวด: ${cam.category}`;
+    sendTelegramNotification(message);
+    console.log(message);
+  }
+
+  // Save
+  statusHistory[camKey] = newStatus;
+  localStorage.setItem('cameraStatusHistory', JSON.stringify(statusHistory));
+  return newStatus;
+}
+
+/* -----------------------------
+   Render Down Cameras UI
+   ----------------------------- */
+function renderDownCameras(){
+  const statusHistory = JSON.parse(localStorage.getItem('cameraStatusHistory') || '{}');
+  const downCameras = cameras.filter(cam => {
+    const camKey = `${cam.category}:${cam.name}`;
+    return statusHistory[camKey] === 'offline';
+  });
+
+  const displayDiv = document.getElementById('downCamerasDisplay');
+  const listUl = document.getElementById('downCamerasList');
+  listUl.innerHTML = '';
+
+  if(downCameras.length > 0){
+    downCameras.forEach(cam => {
+      const li = document.createElement('li');
+      li.textContent = `[${cam.category}] ${cam.name}`;
+      listUl.appendChild(li);
+    });
+    displayDiv.style.display = 'block';
+  } else {
+    displayDiv.style.display = 'none';
+  }
+}
+
+/* -----------------------------
+   Controls, Login, Users
+   ----------------------------- */
+function login(e){
+  e.preventDefault();
+  const u = document.getElementById('username').value.trim();
+  const p = document.getElementById('password').value.trim();
+  const users = JSON.parse(localStorage.getItem('dashboardUsers') || '[]');
+  const user = users.find(x => x.username === u && x.password === p);
+  if(!user){ alert('Username หรือ Password ผิด'); return; }
+  if(user.blocked){ alert('ผู้ใช้นี้ถูกบล็อก'); return; }
+  currentUser = user;
+  markUserOnline(u);
+  document.getElementById('loginDiv').style.display = 'none';
+  document.getElementById('dashboardDiv').style.display = 'block';
+  renderControls();
+  renderCategoryOptions();
+  initializeDashboard();
+
+  // If shared mode default selected, start polling
+  if(getSelectedMode() === 'shared' && SHARED_DATA_URL){
+    startSharedPolling();
+  }
+}
+
+function logout(){
+  if(currentUser){
+    onlineUsers = onlineUsers.filter(u => u.username !== currentUser.username);
+    localStorage.setItem('onlineUsers', JSON.stringify(onlineUsers));
+  }
+  currentUser = null;
+  document.getElementById('dashboardDiv').style.display = 'none';
+  document.getElementById('loginDiv').style.display = 'block';
+  document.querySelectorAll('video').forEach(v => v.pause());
+}
+
+function canEdit(){ return currentUser && (currentUser.role === 'admin' || currentUser.role === 'editor'); }
+function canManageUsers(){ return currentUser && currentUser.role === 'admin'; }
+
+function markUserOnline(username){
+  if(!username) return;
+  const now = Date.now();
+  const existing = onlineUsers.find(u => u.username === username);
+  if(existing){ existing.timestamp = now; } else { onlineUsers.push({ username, timestamp: now }); }
+  localStorage.setItem('onlineUsers', JSON.stringify(onlineUsers));
+}
+
+setInterval(()=>{
+  onlineUsers = onlineUsers.filter(u => Date.now() - u.timestamp < 5*60*1000);
+  localStorage.setItem('onlineUsers', JSON.stringify(onlineUsers));
+  if(currentUser) renderControls();
+}, 60000);
+
+function renderControls(){
+  const div = document.getElementById('userAdminDiv'); div.innerHTML = '';
+  if(canManageUsers()){
+    const addUserForm = document.createElement('form');
+    addUserForm.onsubmit = addUser;
+    addUserForm.innerHTML = `<input type="text" id="newUser" placeholder="Username" required>
+      <input type="password" id="newPass" placeholder="Password" required>
+      <select id="newRole">
+        <option value="admin">Admin</option>
+        <option value="editor">Editor</option>
+        <option value="viewer">Viewer</option>
+      </select>
+      <button type="submit" style="background-color:#17a2b8;">Add User</button>`;
+    div.appendChild(addUserForm);
+  }
+
+  if(canManageUsers()){
+    const listDiv = document.createElement('div'); listDiv.innerHTML = '<h4>Online Users</h4>';
+    JSON.parse(localStorage.getItem('onlineUsers') || '[]').forEach(u => {
+      const userList = JSON.parse(localStorage.getItem('dashboardUsers') || '[]');
+      const targetUser = userList.find(x => x.username === u.username);
+      const userDiv = document.createElement('div'); userDiv.className = 'online-user';
+      const left = document.createElement('div'); left.textContent = `${u.username} (${targetUser?.role || 'N/A'})`;
+      const right = document.createElement('div');
+      if(u.username !== currentUser.username){
+        const btnBlock = document.createElement('button'); btnBlock.textContent = targetUser?.blocked ? 'Unblock' : 'Block';
+        btnBlock.style.backgroundColor = targetUser?.blocked ? '#ffc107' : '#dc3545';
+        btnBlock.onclick = () => blockUser(u.username);
+        const btnDelete = document.createElement('button'); btnDelete.textContent = 'Delete'; btnDelete.style.backgroundColor = '#6c757d';
+        btnDelete.onclick = () => deleteUser(u.username);
+        right.appendChild(btnBlock); right.appendChild(btnDelete);
+      }
+      userDiv.appendChild(left); userDiv.appendChild(right);
+      listDiv.appendChild(userDiv);
+    });
+    div.appendChild(listDiv);
+  }
+
+  document.getElementById('addCategoryForm').style.display = canEdit() ? 'flex' : 'none';
+  document.getElementById('addCameraForm').style.display = canEdit() ? 'flex' : 'none';
+}
+
+function addUser(e){
+  e.preventDefault();
+  const u = document.getElementById('newUser').value.trim();
+  const p = document.getElementById('newPass').value.trim();
+  const r = document.getElementById('newRole').value;
+  if(!u||!p){ alert('กรอกทุกช่อง'); return; }
+  let users = JSON.parse(localStorage.getItem('dashboardUsers') || '[]');
+  if(users.find(x => x.username === u)){ alert('Username มีแล้ว'); return; }
+  users.push({ username: u, password: p, role: r, blocked:false });
+  localStorage.setItem('dashboardUsers', JSON.stringify(users));
+  document.getElementById('newUser').value=''; document.getElementById('newPass').value='';
+  renderControls();
+}
+
+function blockUser(username){
+  if(username === currentUser.username){ alert('ไม่สามารถบล็อกตัวเองได้'); return; }
+  let users = JSON.parse(localStorage.getItem('dashboardUsers') || '[]');
+  const idx = users.findIndex(x => x.username === username);
+  if(idx === -1){ alert('ไม่พบผู้ใช้'); return; }
+  users[idx].blocked = !users[idx].blocked;
+  localStorage.setItem('dashboardUsers', JSON.stringify(users));
+  if(users[idx].blocked){
+    onlineUsers = onlineUsers.filter(u => u.username !== username);
+    localStorage.setItem('onlineUsers', JSON.stringify(onlineUsers));
+  }
+  renderControls();
+}
+
+function deleteUser(username){
+  if(username === currentUser.username){ alert('ไม่สามารถลบตัวเองได้'); return; }
+  if(!confirm(`ต้องการลบผู้ใช้ "${username}" ใช่หรือไม่?`)) return;
+  let users = JSON.parse(localStorage.getItem('dashboardUsers') || '[]');
+  users = users.filter(x => x.username !== username);
+  localStorage.setItem('dashboardUsers', JSON.stringify(users));
+  onlineUsers = onlineUsers.filter(u => u.username !== username);
+  localStorage.setItem('onlineUsers', JSON.stringify(onlineUsers));
+  renderControls();
+}
+
+/* -----------------------------
+   Cameras CRUD
+   ----------------------------- */
+function renderCategoryOptions(){
+  const select = document.getElementById('camCategory'); if(!select) return;
+  select.innerHTML = '';
+  categories.forEach(cat => {
+    const opt = document.createElement('option'); opt.value = cat; opt.textContent = cat; select.appendChild(opt);
+  });
+}
+
+function addCategory(){
+  const name = document.getElementById('newCategory').value.trim();
+  if(!name) return alert('กรุณากรอกชื่อ');
+  if(!categories.includes(name)) categories.push(name);
+  document.getElementById('newCategory').value = '';
+  saveData();
+  renderCategoryOptions();
+  initializeDashboard();
+}
+
+function deleteCategory(cat){
+  if(!confirm(`ต้องการลบหมวดหมู่ "${cat}" และกล้องทั้งหมดในหมวดนี้หรือไม่?`)) return;
+  categories = categories.filter(c => c !== cat);
+  cameras = cameras.filter(c => c.category !== cat);
+  // Remove status history entries that start with this category:
+  let statusHistory = JSON.parse(localStorage.getItem('cameraStatusHistory') || '{}');
+  Object.keys(statusHistory).forEach(key => { if(key.startsWith(cat + ':')) delete statusHistory[key]; });
+  localStorage.setItem('cameraStatusHistory', JSON.stringify(statusHistory));
+  saveData();
+  initializeDashboard();
+}
+
+function addCamera(){
+  const name = document.getElementById('camName').value.trim();
+  const url = document.getElementById('camURL').value.trim();
+  const category = document.getElementById('camCategory').value;
+  if(!categories.includes(category)){ alert('กรุณาเลือกหมวดหมู่'); return; }
+  if(!name || !url){ alert('กรอกชื่อกล้องและ URL'); return; }
+  if(cameras.find(c => c.name === name && c.category === category)){ alert('ชื่อกล้องซ้ำในหมวดหมู่นี้'); return; }
+  cameras.push({ name, url, category });
+  document.getElementById('camName').value = ''; document.getElementById('camURL').value = '';
+  saveData();
+  updateDashboard();
+}
+
+function deleteCamera(name, category){
+  if(!confirm(`ต้องการลบกล้อง "${name}" ในหมวด "${category}" ใช่หรือไม่?`)) return;
+  cameras = cameras.filter(c => !(c.name === name && c.category === category));
+  const camKey = `${category}:${name}`;
+  let statusHistory = JSON.parse(localStorage.getItem('cameraStatusHistory') || '{}');
+  delete statusHistory[camKey];
+  localStorage.setItem('cameraStatusHistory', JSON.stringify(statusHistory));
+  saveData();
+  updateDashboard();
+}
+
+/* -----------------------------
+   Dashboard rendering & drag/drop
+   ----------------------------- */
+function initializeDashboard(){
+  const container = document.getElementById('dashboardContainer');
+  container.innerHTML = '';
+  for(const cat of categories){
+    const section = document.createElement('div'); section.className = 'category-section'; section.setAttribute('data-category', cat);
+    const header = document.createElement('div'); header.className = 'category-header';
+    const h2 = document.createElement('h2'); h2.textContent = cat; header.appendChild(h2);
+    if(canEdit()){
+      const btnDel = document.createElement('button'); btnDel.textContent = 'ลบหมวด'; btnDel.onclick = () => deleteCategory(cat);
+      header.appendChild(btnDel);
+    }
+    section.appendChild(header);
+    const dash = document.createElement('div'); dash.className = 'dashboard-content'; dash.setAttribute('data-category', cat);
+    section.appendChild(dash);
+    container.appendChild(section);
+  }
+  updateDashboard();
+}
+
+async function updateDashboard(){
+  if(isRefreshing) return;
+  isRefreshing = true;
+  const cameraSizes = JSON.parse(localStorage.getItem('cameraSizes') || '{}');
+
+  for(const cat of categories){
+    const dash = document.querySelector(`.dashboard-content[data-category="${cat}"]`);
+    if(!dash) continue;
+    const catCams = cameras.filter(c => c.category === cat);
+    dash.innerHTML = ''; // rebuild
+    for(const cam of catCams){
+      const camKey = `${cat}:${cam.name}`;
+      const savedSize = cameraSizes[camKey] || 'S';
+      const card = document.createElement('div');
+      card.className = `camera-card size-${savedSize}`;
+      card.setAttribute('data-name', cam.name);
+      card.setAttribute('data-category', cam.category);
+
+      // inner HTML
+      card.innerHTML = `<h3>${cam.name}</h3>
+        <div class="video-container"><video controls autoplay muted playsinline></video></div>
+        <div class="control-buttons">
+          <button class="toggle-size-btn" onclick="toggleCardSize(this.closest('.camera-card'))">${SIZE_TEXT[getNextSize(savedSize)]}</button>
+          <button onclick="enterFullScreen(this.closest('.camera-card').querySelector('video'))">Full Screen</button>
+        </div>
+        ${canEdit() ? `<button class="delete-btn" onclick="deleteCamera('${escapeJS(cam.name)}','${escapeJS(cam.category)}')">X</button>` : ''}
+        <div class="status">...</div>`;
+
+      if(canEdit()) card.draggable = true;
+
+      // attach video source
+      const video = card.querySelector('video');
+      if(cam.url && cam.url.endsWith('.m3u8') && Hls.isSupported()){
+        try{
+          const hls = new Hls();
+          hls.loadSource(cam.url);
+          hls.attachMedia(video);
+        }catch(e){
+          video.src = cam.url;
+        }
+      } else {
+        // browser may play direct mp4/jpeg or mjpeg
+        video.src = cam.url;
+      }
+
+      // drag events
+      if(canEdit()){
+        card.addEventListener('dragstart', (ev) => { card.classList.add('dragging'); });
+        card.addEventListener('dragend', (ev) => { card.classList.remove('dragging'); savePositions(); });
+      }
+
+      // append
+      dash.appendChild(card);
+
+      // update status asynchronously
+      (async ()=>{
+        const statusDiv = card.querySelector('.status');
+        const status = await checkCameraStatus(cam);
+        statusDiv.setAttribute('data-status', status);
+        statusDiv.textContent = status === 'offline' ? 'DOWN' : status.toUpperCase();
+      })();
+    }
+
+    // add event listeners for dragover/drop to each dash
+    addListenersToDashboards();
+  }
+
+  renderDownCameras();
+  isRefreshing = false;
+}
+
+function addListenersToDashboards(){
+  if(!canEdit()) return;
+  document.querySelectorAll('.dashboard-content').forEach(dash => {
+    // avoid double binding
+    if(dash.getAttribute('data-listeners-added') === 'true') return;
+    dash.setAttribute('data-listeners-added','true');
+
+    dash.addEventListener('dragover', e => {
+      e.preventDefault();
+      const afterElement = getDragAfterElement(dash, e.clientX);
+      const draggable = document.querySelector('.dragging');
+      if(!draggable) return;
+      if(afterElement == null) dash.appendChild(draggable);
+      else dash.insertBefore(draggable, afterElement.element || afterElement);
+    });
+
+    dash.addEventListener('drop', e => {
+      e.preventDefault();
+      const draggable = document.querySelector('.dragging');
+      if(!draggable) return;
+      const oldCategory = draggable.getAttribute('data-category');
+      const newCategory = dash.getAttribute('data-category');
+      if(oldCategory !== newCategory){
+        const camName = draggable.getAttribute('data-name');
+        const idx = cameras.findIndex(c => c.name === camName && c.category === oldCategory);
+        if(idx !== -1){ cameras[idx].category = newCategory; draggable.setAttribute('data-category', newCategory); saveData(); }
+      }
+      savePositions();
+    });
+  });
+}
+
+// get element after drag position (by center x)
+function getDragAfterElement(container, x){
+  const draggableElements = [...container.querySelectorAll('.camera-card:not(.dragging)')];
+  let closest = { offset: Number.NEGATIVE_INFINITY, element: null };
+  for(const child of draggableElements){
+    const box = child.getBoundingClientRect();
+    const offset = x - box.left - box.width/2;
+    if(offset < 0 && offset > closest.offset){
+      closest = { offset, element: child };
+    }
+  }
+  return closest.element;
+}
+
+function savePositions(){
+  const newOrder = [];
+  document.querySelectorAll('.dashboard-content').forEach(dash => {
+    const cat = dash.getAttribute('data-category');
+    dash.querySelectorAll('.camera-card').forEach(c => {
+      const name = c.getAttribute('data-name');
+      const cam = cameras.find(x => x.name === name);
+      if(cam){
+        cam.category = cat;
+        newOrder.push(cam);
+      }
+    });
+  });
+  cameras = newOrder;
+  saveData();
+}
+
+/* -----------------------------
+   Utilities: toggles, fullscreen, sizes
+   ----------------------------- */
+function toggleCardSize(card){
+  const camName = card.getAttribute('data-name');
+  const camCategory = card.getAttribute('data-category');
+  const key = `${camCategory}:${camName}`;
+  let sizes = JSON.parse(localStorage.getItem('cameraSizes') || '{}');
+  const currentSize = card.className.split(' ').find(c => c.startsWith('size-'))?.replace('size-','') || 'S';
+  const currentIndex = SIZES.indexOf(currentSize);
+  const nextIndex = (currentIndex + 1) % SIZES.length;
+  const nextSize = SIZES[nextIndex];
+  card.classList.remove(`size-${currentSize}`);
+  card.classList.add(`size-${nextSize}`);
+  sizes[key] = nextSize;
+  localStorage.setItem('cameraSizes', JSON.stringify(sizes));
+  const button = card.querySelector('.toggle-size-btn');
+  if(button) button.textContent = SIZE_TEXT[getNextSize(nextSize)];
+}
+
+function getNextSize(size){ const i = SIZES.indexOf(size); return SIZES[(i+1)%SIZES.length]; }
+
+function enterFullScreen(video){
+  if(!video) return;
+  if(video.requestFullscreen) video.requestFullscreen();
+  else if(video.webkitRequestFullscreen) video.webkitRequestFullscreen();
+  else if(video.mozRequestFullScreen) video.mozRequestFullScreen();
+  else if(video.msRequestFullscreen) video.msRequestFullscreen();
+}
+
+/* -----------------------------
+   Helpers
+   ----------------------------- */
+function escapeJS(s){ return s.replace(/'/g,"\\'").replace(/"/g,'\\"'); }
+
+/* -----------------------------
+   Auto-refresh and polling
+   ----------------------------- */
+setInterval(()=>{
+  if(currentUser){
+    updateDashboard();
+    renderControls();
+    markUserOnline(currentUser.username);
+  }
+}, 15000); // every 15 sec
+
+// If shared mode and SHARED_DATA_URL configured at script load, optionally start polling
+if(getSelectedMode() === 'shared' && SHARED_DATA_URL) startSharedPolling();
+
+/* -----------------------------
+   End
+   ----------------------------- */
+</script>
+</body>
+</html>
